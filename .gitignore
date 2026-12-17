@@ -22,3 +22,7 @@ __pycache__/
 .env
 
 D:\Repocoder\repocoder\repoenv\Lib\site-packages\filelock\__init__.py
+node_modules/
+repoenv/
+.env
+__pycache__/
