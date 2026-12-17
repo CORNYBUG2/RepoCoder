@@ -22,50 +22,58 @@ controller = IterationController(
 
 
 class CodeEditor(QTextEdit):
-    def __init__(self, parent=None):
-        super().__init__(parent)
+    def __init__(self, status_label):
+        super().__init__()
 
-        # ---- BIGGER FONT (REAL FIX) ----
+        # font
         font = QFont("Consolas")
         font.setPointSize(18)
         self.setFont(font)
         self.setCursorWidth(3)
 
-        # ---- ghost tracking ----
+        self.status_label = status_label
+
+        # ghost tracking
         self.ghost_text = ""
         self.ghost_start = None
         self.ghost_end = None
         self.is_inserting_ghost = False
 
-        # ---- timer ----
+        # timer
         self.timer = QTimer()
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.generate)
 
         self.textChanged.connect(self.on_text_change)
 
-    # -------- typing --------
     def on_text_change(self):
         if self.is_inserting_ghost:
             return
 
         self.timer.start(1200)
 
-    # -------- generate --------
     def generate(self):
-        code = self.toPlainText()
+        full_code = self.toPlainText()
 
-        if not code.strip():
+        if not full_code.strip():
             return
+
+        # trim context (last 20 lines)
+        code = "\n".join(full_code.split("\n")[-20:])
 
         self.clear_ghost()
 
+        self.status_label.setText("Thinking...")
+
+        QApplication.processEvents()
+
         suggestion = controller.run(code)
+
+        self.status_label.setText("")
 
         if suggestion:
             self.insert_ghost(suggestion)
 
-    # -------- insert ghost --------
     def insert_ghost(self, text):
         self.is_inserting_ghost = True
 
@@ -77,7 +85,7 @@ class CodeEditor(QTextEdit):
         original_fmt = cursor.charFormat()
 
         ghost_fmt = cursor.charFormat()
-        ghost_fmt.setForeground(QColor("#6a9955"))  # VS Code green
+        ghost_fmt.setForeground(QColor("#6a9955"))
         ghost_fmt.setFontItalic(True)
 
         cursor.setCharFormat(ghost_fmt)
@@ -90,7 +98,6 @@ class CodeEditor(QTextEdit):
 
         self.is_inserting_ghost = False
 
-    # -------- clear ghost --------
     def clear_ghost(self):
         if self.ghost_start is not None and self.ghost_end is not None:
             self.is_inserting_ghost = True
@@ -106,9 +113,7 @@ class CodeEditor(QTextEdit):
 
             self.is_inserting_ghost = False
 
-    # -------- key handling --------
     def keyPressEvent(self, event):
-        # ACCEPT
         if event.key() == Qt.Key_Tab and self.ghost_text:
             cursor = self.textCursor()
 
@@ -126,17 +131,9 @@ class CodeEditor(QTextEdit):
             self.ghost_text = ""
             return
 
-        # ignore control keys
         ignore_keys = {
-            Qt.Key_Shift,
-            Qt.Key_Control,
-            Qt.Key_Alt,
-            Qt.Key_CapsLock,
-            Qt.Key_Left,
-            Qt.Key_Right,
-            Qt.Key_Up,
-            Qt.Key_Down,
-            Qt.Key_Escape,
+            Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_CapsLock,
+            Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_Escape
         }
 
         if self.ghost_text and event.key() not in ignore_keys:
@@ -149,9 +146,8 @@ class AIEditor(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("AI Code Assistant")
+        self.setWindowTitle("RepoCoder – AI Code Completion")
 
-        # ---- VS CODE STYLE ----
         self.setStyleSheet("""
             QWidget {
                 background-color: #1e1e1e;
@@ -167,22 +163,43 @@ class AIEditor(QWidget):
                 selection-background-color: #264f78;
             }
 
-            QLabel {
+            QLabel#title {
                 color: #569cd6;
                 font-size: 22px;
                 font-weight: bold;
+            }
+
+            QLabel#hint {
+                color: #6a9955;
+                font-size: 12px;
+            }
+
+            QLabel#status {
+                color: #888;
+                font-size: 12px;
             }
         """)
 
         layout = QVBoxLayout()
         layout.setContentsMargins(25, 25, 25, 25)
+        layout.setSpacing(10)
 
-        title = QLabel("AI Code Assistant")
-        layout.addWidget(title)
+        title = QLabel("RepoCoder – AI Code Completion")
+        title.setObjectName("title")
 
-        self.editor = CodeEditor()
+        hint = QLabel("Press TAB to accept suggestion")
+        hint.setObjectName("hint")
+
+        status = QLabel("")
+        status.setObjectName("status")
+
+        self.editor = CodeEditor(status)
         self.editor.setPlaceholderText("Start typing your code...")
+
+        layout.addWidget(title)
         layout.addWidget(self.editor)
+        layout.addWidget(hint)
+        layout.addWidget(status)
 
         self.setLayout(layout)
 

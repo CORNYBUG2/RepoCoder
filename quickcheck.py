@@ -1,167 +1,83 @@
-import os
+# Simple Retrieval + Basic Functions
 
+# "Database"
+data = {
+    "add": "Addition means combining two numbers",
+    "subtract": "Subtraction means removing one number from another",
+    "multiply": "Multiplication is repeated addition"
+}
 
-# -----------------------------
-# 1. LOAD FILES
-# -----------------------------
-def load_files(repo_path):
-    files = []
-    for root, _, filenames in os.walk(repo_path):
-        for f in filenames:
-            if f.endswith(".py"):  # only python files
-                path = os.path.join(root, f)
-                with open(path, "r", encoding="utf-8") as file:
-                    files.append({
-                        "path": path,
-                        "content": file.read()
-                    })
-    return files
+# Basic math functions
+def add(a, b):
+    return a + b
 
+def subtract(a, b):
+    return a - b
 
-# -----------------------------
-# 2. SCAN FILES
-# -----------------------------
-def scan_files(files):
-    scanned = []
-    for f in files:
-        if len(f["content"].strip()) > 0:  # ignore empty files
-            scanned.append(f)
-    return scanned
+# Retrieval function
+def retrieve(query):
+    query = query.lower()
+    results = []
 
+    for key in data:
+        if key in query:
+            results.append((key, data[key]))
 
-# -----------------------------
-# 3. CHUNK FILES
-# -----------------------------
-def chunk_files(files, window_size=20, step_size=10):
-    snippets = []
+    return results
 
-    for f in files:
-        lines = f["content"].split("\n")
+# Simple Retrieval System (Keyword-based)
 
-        for i in range(0, len(lines), step_size):
-            chunk = lines[i:i + window_size]
-            if chunk:
-                snippets.append({
-                    "content": "\n".join(chunk),
-                    "source": f["path"]
-                })
+# Step 1: Sample "database"
+documents = {
+    1: "Machine learning is a subset of artificial intelligence",
+    2: "Python is widely used for data science",
+    3: "Neural networks are inspired by the human brain",
+    4: "Retrieval systems fetch relevant information"
+}
 
-    return snippets
+# Step 2: Basic preprocessing
+def preprocess(text):
+    return text.lower().split()
 
+# Step 3: Retrieval function (naive keyword matching)
+def retrieve(query, docs):
+    query_tokens = preprocess(query)
+    scores = {}
 
-# -----------------------------
-# 4. RETRIEVE (simple keyword match)
-# -----------------------------
-def retrieve(snippets, query, top_k=3):
-    scored = []
+    for doc_id, content in docs.items():
+        content_tokens = preprocess(content)
+        
+        # count common words
+        common = set(query_tokens) & set(content_tokens)
+        scores[doc_id] = len(common)
 
-    for s in snippets:
-        score = sum(word in s["content"] for word in query.split())
-        scored.append((score, s))
+    # sort by relevance (highest score first)
+    ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+    return ranked
 
-    scored.sort(reverse=True, key=lambda x: x[0])
-
-    return [s for _, s in scored[:top_k]]
-
-
-# -----------------------------
-# 5. BUILD PROMPT
-# -----------------------------
-def build_prompt(query, retrieved_snippets):
-    context = "\n\n".join([s["content"] for s in retrieved_snippets])
-
-    prompt = f"""
-You are a code assistant.
-
-Complete the following code:
-
-{query}
-
-Use the following context if helpful:
-
-{context}
-
-Return only code.
-"""
-    return prompt
-
-
-# -----------------------------
-# 6. GENERATE (dummy instead of LLM)
-# -----------------------------
-def generate(prompt):
-    # replace with actual LLM call later
-    return "loss = compute_loss(output, y)\nreturn loss"
-
-
-# -----------------------------
-# 7. STOP CONDITION
-# -----------------------------
-def should_stop(prev, curr, iteration, max_iter):
-    if iteration >= max_iter:
-        return True
-    if prev == curr:
-        return True
-    return False
-
-
-# -----------------------------
-# 8. IMPROVE QUERY
-# -----------------------------
-def improve_query(original_query, output):
-    return original_query + "\n# previous attempt:\n" + output
-
-
-# -----------------------------
-# MAIN PIPELINE
-# -----------------------------
-def main():
-
-    repo_path = "./"  # current folder
-
-    # STEP 1 → LOAD
-    files = load_files(repo_path)
-
-    # STEP 2 → SCAN
-    scanned_files = scan_files(files)
-
-    # STEP 3 → CHUNK
-    snippets = chunk_files(scanned_files)
-
-    # STEP 4 → INPUT CODE
-    query = """
-def train_step(x, y):
-    output = model(x)
-    loss =
-"""
-
-    previous_output = None
-    max_iterations = 2
-
-    # STEP 5 → ITERATIVE LOOP
-    for iteration in range(1, max_iterations + 1):
-
-        # retrieve relevant code
-        results = retrieve(snippets, query)
-
-        # build prompt
-        prompt = build_prompt(query, results)
-
-        # generate answer
-        output = generate(prompt)
-
-        # stop check
-        if should_stop(previous_output, output, iteration, max_iterations):
-            break
-
-        # improve query
-        query = improve_query(query, output)
-        previous_output = output
-
-    # STEP 6 → OUTPUT
-    print(output)
-
-
-# ENTRY POINT
+# Step 4: Main execution
 if __name__ == "__main__":
-    main()
+    query = "machine learning in python"
+    
+    results = retrieve(query, documents)
+    
+    print("Query:", query)
+    print("\nTop Results:")
+    
+    for doc_id, score in results:
+        if score > 0:
+            print(f"Doc {doc_id} (Score: {score}): {documents[doc_id]}")
+
+# Main
+if __name__ == "__main__":
+    query = "how to add numbers"
+    
+    # retrieval
+    info = retrieve(query)
+    
+    print("Query:", query)
+    print("Retrieved Info:", info)
+
+    # function usage
+    print("Add Result:", add(5, 3))
+    print("Subtract Result:", subtract(10, 4))
